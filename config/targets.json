@@ -1,0 +1,14 @@
+[
+  {
+    "name": "orderflow-api",
+    "url": "http://127.0.0.1:3000/health",
+    "expectedStatusCode": 200,
+    "timeoutMs": 3000
+  },
+  {
+    "name": "warehouse-docs",
+    "url": "http://127.0.0.1:3000/api/metrics",
+    "expectedStatusCode": 200,
+    "timeoutMs": 3000
+  }
+]

@@ -1,0 +1,21 @@
+name: NetPulse Ops CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Build solution
+        run: dotnet build NetPulseOps.sln --configuration Release
+      - name: Run automated tests
+        run: dotnet run --project tests/NetPulseOps.Tests --configuration Release
+      - name: Smoke test CLI log analyzer
+        run: dotnet run --project src/NetPulseOps -- --analyze-logs sample-data/access.log

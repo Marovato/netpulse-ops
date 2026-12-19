@@ -1,0 +1,91 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: NetPulse Ops - Minimal AWS ECS Fargate Monitoring Stack (CloudWatch, SNS Alerts, IAM, Task Definition)
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  ContainerImage:
+    Type: String
+    Description: ECR container image URI for NetPulse Ops
+    Default: public.ecr.aws/docker/library/busybox:latest
+  AlertEmail:
+    Type: String
+    Default: ops-alerts@example.com
+    Description: Email address subscribed to SNS alert notifications
+
+Resources:
+  NetPulseLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/ecs/netpulse-ops-${EnvironmentName}'
+      RetentionInDays: 14
+
+  NetPulseAlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub 'netpulse-alerts-${EnvironmentName}'
+
+  NetPulseAlertSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref NetPulseAlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  TaskExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'netpulse-ecs-exec-${EnvironmentName}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+
+  NetPulseCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Sub 'netpulse-cluster-${EnvironmentName}'
+
+  NetPulseTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub 'netpulse-ops-${EnvironmentName}'
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      Cpu: '256'
+      Memory: '512'
+      ExecutionRoleArn: !GetAtt TaskExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: netpulse-ops
+          Image: !Ref ContainerImage
+          Essential: true
+          PortMappings:
+            - ContainerPort: 8080
+              Protocol: tcp
+          Environment:
+            - Name: ASPNETCORE_URLS
+              Value: http://+:8080
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref NetPulseLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: ecs
+
+Outputs:
+  ClusterName:
+    Description: ECS Cluster name hosting NetPulse Ops
+    Value: !Ref NetPulseCluster
+  AlertTopicArn:
+    Description: SNS Topic ARN for incident notifications
+    Value: !Ref NetPulseAlertTopic
+  LogGroupName:
+    Description: CloudWatch Log Group name
+    Value: !Ref NetPulseLogGroup

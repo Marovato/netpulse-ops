@@ -1,0 +1,12 @@
+services:
+  netpulse-ops:
+    build: .
+    container_name: netpulse-ops
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_URLS=http://+:8080
+      - TARGETS_PATH=/app/config/targets.json
+    volumes:
+      - ./config/targets.json:/app/config/targets.json:ro
+    restart: unless-stopped
